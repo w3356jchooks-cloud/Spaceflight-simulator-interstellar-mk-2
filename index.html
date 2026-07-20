@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THE CHARON SIGNAL // MAIN INTERFACE</title>
+    <!-- Beautiful, retro dark terminal emulator library -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.1.0/css/xterm.css" />
+    <script src="https://cdn.jsdelivr.net/npm/xterm@5.1.0/lib/xterm.js"></script>
+    <style>
+        body {
+            background-color: #0a0a0a;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+        }
+        #terminal-container {
+            width: 100%;
+            max-width: 900px;
+            height: 85vh;
+            border: 2px solid #333;
+            box-shadow: 0 0 25px rgba(0, 255, 0, 0.15);
+            background-color: #000;
+            padding: 10px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="terminal-container"></div>
+
+<script>
+    // Initialize the terminal screen configuration
+    const term = new Terminal({
+        cursorBlink: true,
+        cols: 80,
+        rows: 32,
+        theme: {
+            background: '#000000',
+            foreground: '#ffffff',
+            cursor: '#00ff00'
+        }
+    });
+    
+    term.open(document.getElementById('terminal-container'));
+
+    // Exact Web-Safe ANSI Translation Codes
+    const R = "\x1b[91m";  // Hot Warning Red
+    const G = "\x1b[92m";  // Matrix Neon Green
+    const B = "\x1b[94m";  // Deep Solar Blue
+    const C = "\x1b[96m";  // Electric Cyan
+    const O = "\x1b[33m";  // Dusty Martian Rust
+    const W = "\x1b[97m";  // Stark Titanium White
+    const K = "\x1b[90m";  // Charcoal Shadow
+    const X = "\x1b[0m";   // End Stream
+
+    // Engine Core States
+    let currentRoom = "orbit";
+    let hasDecrypted = false;
+    let currentInput = "";
+    let isViewingScreen = false; // Prevents command spamming during blueprint views
+
+    function drawHud(location, hazard) {
+        term.writeln(`${K}┌────────────────────────────────────────────────────────────────────────┐${X}`);
+        term.writeln(`${K}│${X}  ${C}LOCATION:${X} ${location.padEnd(22)} │  ${R}RADIATION HAZARD:${X} ${hazard.padEnd(18)} ${K}│${X}`);
+        term.writeln(`${K}└────────────────────────────────────────────────────────────────────────┘${X}`);
+    }
+
+    function renderMk2() {
+        term.writeln(`\r\n${C}      [ INTERSTELLAR MK2 CONFIGURATION MATRIX ]${X}`);
+        term.writeln(`${K}                     ▲                     ${X}`);
+        term.writeln(`${K}                    / \\                    ${X}  * Mass   : 687.71t`);
+        term.writeln(`${W}                    | |                    ${X}  * Thrust : 2000t`);
+        term.writeln(`${W}                   /| ||\\                  ${X}  * TWR    : 2.91`);
+        term.writeln(`${C}                  / | || \\                 ${X}`);
+        term.writeln(`${C}                 |  | ||  |                ${X}  * Status : VACUUM ENG ARMED`);
+        term.writeln(`${W}                 |==|_||==|                ${X}`);
+        term.writeln(`${R}                  /_/  \\_\\                 ${X}  * Fuel   : [████████░░░] 72%`);
+    }
+
+    function renderRelay() {
+        term.writeln(`\r\n${B}      [ CHARON COMMUNICATIONS SATELLITE ARRAY ]${X}`);
+        term.writeln(`${B}   [][][][]            ||            [][][][]{X}`);
+        term.writeln(`${B}   [][][][]════════    ||    ════════[][][][]{X}  * Mass   : 406.34t`);
+        term.writeln(`${W}                     [====]                  {X}  * Range  : 11,206,177,324.5 km`);
+        term.writeln(`${B}   [][][][]════════    ||    ════════[][][][]{X}  * Arrays : PHOTON GRID MAX`);
+        term.writeln(`${B}   [][][][]            ||            [][][][]{X}`);
+    }
+
+    function renderColony() {
+        term.writeln(`\r\n${O}      [ MARS BASE MODULE ARCHITECTURE MAP ]${X}`);
+        term.writeln(`${R}      [||||]            ${W}  /\  {X}            {O}  .---.  {X}`);
+        term.writeln(`${R}      [||||]            ${W} /  \ {X}            {O} /     \ {X}`);
+        term.writeln(`${R}     /======\           {W}|====|{X}            {O}|_______|{X}`);
+        term.writeln(`${O}═════[_]══[_]═══════════/_/══\\_\\═══════════════════════════════════{X}`);
+        term.writeln(`   ${R}A) HEAVY SILO{X}       ${W}B) OUTPOST POD{X}       ${O}C) HAB_DOME{X}`);
+        term.writeln(`     Mass: 741.42t        Mass: 160.09t         Mass: 424.10t`);
+    }
+
+    function updateScreen() {
+        term.clear();
+        isViewingScreen = false;
+        
+        if (currentRoom === "orbit") {
+            drawHud("EARTH-MARS TRANSIT", "LOW");
+            term.writeln(`\r\nYou are sitting at the helm of the ${C}Interstellar MK2${X}. Outside the screen, the solar system is a vast void. Ahead hangs the automated communication node near Mars.`);
+            term.writeln(`\r\nAvailable command paths: ${G}inspect ship${X}, ${G}scan satellite${X}, ${G}approach mars${X}`);
+        } else if (currentRoom === "satellite") {
+            drawHud("CHARON RELAY NODE", "MEDIUM");
+            renderRelay();
+            term.writeln(`\r\nThe Interstellar MK2 has matched velocities with the ${B}Charon Satellite Array${X} at extreme range. Its long-range communications dishes are vibrating violently from a strange local loop.`);
+            term.writeln(`\r\nAvailable command paths: ${G}inspect ship${X}, ${G}decrypt signal${X}, ${G}orbit mars${X}`);
+        } else if (currentRoom === "mars") {
+            drawHud("MARS COLD BOUNDARY", "CRITICAL !!");
+            renderColony();
+            term.writeln(`\r\nYou have brought the ship down into a low parking vector over the ${O}Mars Colony Modules${X}. Down on the red dirt, the massive {R}Nuclear Silo{X} looks dead silent.`);
+            term.writeln(`\r\nAvailable command paths: ${G}inspect ship${X}, ${G}scan silo${X}, ${G}leave orbit${X}`);
+        }
+        
+        term.write(`\r\n${K}────────────────────────────────────────────────────────────────────────${X}\r\n`);
+        term.write(`${G}CRITICAL-CORE>>> ${X}${currentInput}`);
+    }
+
+    // Direct Browser Event Interception (Replaces Python's Input Loop)
+    term.onData(e => {
+        // If the user is currently looking at a blueprint popup screen, any key returns them to the dashboard
+        if (isViewingScreen) {
+            currentInput = "";
+            updateScreen();
+            return;
+        }
+
+        switch (e) {
+            case '\r': // Enter Key Pressed
+                let cmd = currentInput.toLowerCase().trim();
+                term.write('\r\n');
+                
+                if (cmd === "exit") {
+                    term.clear();
+                    term.writeln(`${R}Terminal Feed Disconnected.${X}`);
+                    return;
+                }
+                
+                if (cmd === "inspect ship") {
+                    term.clear();
+                    renderMk2();
+                    term.write(`\r\n${K}[Press any key to close vehicle schematic]${X}`);
+                    isViewingScreen = true;
+                    return;
+                }
+                
+                if (cmd === "scan satellite" || cmd === "approach satellite") {
+                    if (currentRoom === "orbit") {
+                        currentRoom = "satellite";
+                    } else {
+                        term.writeln(`\r\n${R}ERROR: Satellite target is out of scanner range from this planetary vector.${X}`);
+                        term.write(`\r\n${K}[Press any key to resume]${X}`);
+                        isViewingScreen = true;
+                        return;
+                    }
+                } 
+                else if (cmd === "orbit mars" || cmd === "approach mars") {
+                    if (currentRoom === "orbit" || currentRoom === "satellite") {
+                        currentRoom = "mars";
+                    }
+                } 
+                else if (cmd === "leave orbit" || cmd === "orbit") {
+                    if (currentRoom === "mars") {
+                        currentRoom = "satellite";
+                    } else if (currentRoom === "satellite") {
+                        currentRoom = "orbit";
+                    }
+                } 
+                else if (cmd === "decrypt signal" && currentRoom === "satellite") {
+                    term.clear();
+                    term.writeln(`${R}⚡ INITIATING MATRIX BRUTE FORCE OVERRIDE... ⚡${X}\r\n`);
+                    term.writeln(`${K}  ↳ Decoding Pahang Geocentric Target Nodes...${X}`);
+                    term.writeln(`${W}  ↳ 0x00FF DECRYPTION METRIC: SUCCESS.${X}`);
+                    term.writeln(`\r\n${G}"THE CHARON SIGNAL IS NOT AN AUDIO FILE. IT'S A MAP TO THE SILO."${X}`);
+                    hasDecrypted = true;
+                    term.write(`\r\n${K}[Press any key to close connection matrix]${X}`);
+                    isViewingScreen = true;
+                    return;
+                } 
+                else if (cmd === "scan silo" && currentRoom === "mars") {
+                    term.clear();
+                    if (hasDecrypted) {
+                        term.writeln(`${G}─── [ ACCESS GRANTED VIA DECRYPTED KEY ] ───${X}`);
+                        term.writeln(`\r\nYour scanners lock directly onto the ${R}741.42t Nuclear Silo${X}.`);
+                        term.writeln(`The automated vault doors are opening. The coordinates hidden inside point to the dead center of Malaysia's rainforest layout back on Earth.`);
+                        term.writeln(`\r\n${C}YOU WIN: You solved the puzzle of the Charon Signal!${X}`);
+                    } else {
+                        term.writeln(`${R}─── [ ACCESS DENIED ] ───${X}`);
+                        term.writeln(`\r\nThe Silo's security grid refuses to respond to your scanner. You need to decrypt the origin signal back at the satellite first!`);
+                    }
+                    term.write(`\r\n${K}[Press any key to return to controls]${X}`);
+                    isViewingScreen = true;
+                    return;
+                } 
+                else if (cmd !== "") {
+                    term.writeln(`\r\n${R}ERROR: Command string unrecognized by cockpit terminal parser.${X}`);
+                    setTimeout(updateScreen, 1200);
+                    currentInput = "";
+                    return;
+                }
+                
+                currentInput = "";
+                updateScreen();
+                break;
+
+            case '\x7F': // Backspace Key Processing
+                if (currentInput.length > 0) {
+                    currentInput = currentInput.slice(0, -1);
+                    term.write('\b \b'); // Move cursor back, overwrite with space, move back again
+                }
+                break;
+
+            default: // Typeable characters stream catch
+                if (e >= " " && e <= "~") {
+                    currentInput += e;
+                    term.write(e);
+                }
+        }
+    });
+
+    // Initial Core Bootstrap Loading Graphics
+    term.writeln(`${R}[ REBOOTING DEEP SPACE COCKPIT INTERFACE... ]${X}\r\n`);
+    setTimeout(updateScreen, 1000);
+</script>
+</body>
+</html>
+
